@@ -14,14 +14,37 @@
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <kotlin.version>2.3.10</kotlin.version>
+        <kotlin.version>2.2.20</kotlin.version>
+        <intellij.platform.version>253.31033.145</intellij.platform.version>
         <junit.version>5.11.4</junit.version>
         <assertj.version>3.27.3</assertj.version>
-        <intellij.contents>${env.INTELLIJ_HOME}</intellij.contents>
         <maven.compiler.release>21</maven.compiler.release>
     </properties>
 
+    <repositories>
+        <repository>
+            <id>jetbrains-intellij-releases</id>
+            <url>https://www.jetbrains.com/intellij-repository/releases</url>
+        </repository>
+        <repository>
+            <id>jetbrains-intellij-dependencies</id>
+            <url>https://cache-redirector.jetbrains.com/intellij-dependencies</url>
+        </repository>
+    </repositories>
+
     <dependencies>
+        <dependency>
+            <groupId>com.jetbrains.intellij.platform</groupId>
+            <artifactId>ide-impl</artifactId>
+            <version>${intellij.platform.version}</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.jetbrains.intellij.platform</groupId>
+            <artifactId>vcs-impl</artifactId>
+            <version>${intellij.platform.version}</version>
+            <scope>provided</scope>
+        </dependency>
         <dependency>
             <groupId>org.jetbrains.kotlin</groupId>
             <artifactId>kotlin-stdlib</artifactId>
@@ -53,111 +76,20 @@
         <testSourceDirectory>${project.basedir}/src/test/kotlin</testSourceDirectory>
         <plugins>
             <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-enforcer-plugin</artifactId>
-                <version>3.5.0</version>
+                <groupId>org.jetbrains.kotlin</groupId>
+                <artifactId>kotlin-maven-plugin</artifactId>
+                <version>${kotlin.version}</version>
+                <configuration>
+                    <jvmTarget>${maven.compiler.release}</jvmTarget>
+                </configuration>
                 <executions>
                     <execution>
-                        <id>check-intellij-sdk</id>
-                        <phase>validate</phase>
-                        <goals><goal>enforce</goal></goals>
-                        <configuration>
-                            <rules>
-                                <requireFilesExist>
-                                    <files>
-                                        <file>${intellij.contents}/lib/app.jar</file>
-                                        <file>${intellij.contents}/plugins/vcs-git/lib/vcs-git.jar</file>
-                                        <file>${intellij.contents}/plugins/Kotlin/kotlinc/bin/kotlinc</file>
-                                    </files>
-                                </requireFilesExist>
-                            </rules>
-                            <fail>true</fail>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
-
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-antrun-plugin</artifactId>
-                <version>3.1.0</version>
-                <executions>
-                    <execution>
-                        <id>compile-kotlin-plugin</id>
-                        <phase>compile</phase>
-                        <goals><goal>run</goal></goals>
-                        <configuration>
-                            <target>
-                                <mkdir dir="${project.build.outputDirectory}"/>
-                                <path id="idea.sdk.classpath">
-                                    <fileset dir="${intellij.contents}/lib">
-                                        <include name="**/*.jar"/>
-                                    </fileset>
-                                    <fileset dir="${intellij.contents}/plugins/vcs-git/lib">
-                                        <include name="**/*.jar"/>
-                                    </fileset>
-                                </path>
-                                <pathconvert property="idea.sdk.classpath.string" refid="idea.sdk.classpath"/>
-                                <exec executable="${intellij.contents}/plugins/Kotlin/kotlinc/bin/kotlinc"
-                                      failonerror="true">
-                                    <arg value="-module-name"/>
-                                    <arg value="gigagit-plugin"/>
-                                    <arg value="-no-stdlib"/>
-                                    <arg value="-no-reflect"/>
-                                    <arg value="-jvm-target"/>
-                                    <arg value="21"/>
-                                    <arg value="-classpath"/>
-                                    <arg value="${idea.sdk.classpath.string}"/>
-                                    <arg value="-d"/>
-                                    <arg value="${project.build.outputDirectory}"/>
-                                    <arg value="${project.basedir}/src/main/kotlin"/>
-                                </exec>
-                            </target>
-                        </configuration>
+                        <id>compile</id>
+                        <goals><goal>compile</goal></goals>
                     </execution>
                     <execution>
-                        <id>compile-kotlin-tests</id>
-                        <phase>test-compile</phase>
-                        <goals><goal>run</goal></goals>
-                        <configuration>
-                            <target>
-                                <mkdir dir="${project.build.testOutputDirectory}"/>
-                                <path id="gigagit.test.classpath">
-                                    <pathelement location="${project.build.outputDirectory}"/>
-                                    <pathelement path="${test.dependency.classpath}"/>
-                                </path>
-                                <pathconvert property="gigagit.test.classpath.string" refid="gigagit.test.classpath"/>
-                                <exec executable="${intellij.contents}/plugins/Kotlin/kotlinc/bin/kotlinc"
-                                      failonerror="true">
-                                    <arg value="-module-name"/>
-                                    <arg value="gigagit-plugin-tests"/>
-                                    <arg value="-jvm-target"/>
-                                    <arg value="21"/>
-                                    <arg value="-classpath"/>
-                                    <arg value="${gigagit.test.classpath.string}"/>
-                                    <arg value="-d"/>
-                                    <arg value="${project.build.testOutputDirectory}"/>
-                                    <arg value="${project.basedir}/src/test/kotlin"/>
-                                </exec>
-                            </target>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
-
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-dependency-plugin</artifactId>
-                <version>3.8.1</version>
-                <executions>
-                    <execution>
-                        <id>test-dependency-classpath</id>
-                        <phase>generate-test-resources</phase>
-                        <goals><goal>build-classpath</goal></goals>
-                        <configuration>
-                            <outputProperty>test.dependency.classpath</outputProperty>
-                            <includeScope>test</includeScope>
-                        </configuration>
+                        <id>test-compile</id>
+                        <goals><goal>test-compile</goal></goals>
                     </execution>
                 </executions>
             </plugin>
@@ -199,16 +131,4 @@
         </plugins>
     </build>
 
-    <profiles>
-        <profile>
-            <id>macos-default-intellij</id>
-            <activation>
-                <os><family>mac</family></os>
-                <property><name>!env.INTELLIJ_HOME</name></property>
-            </activation>
-            <properties>
-                <intellij.contents>/Applications/IntelliJ IDEA.app/Contents</intellij.contents>
-            </properties>
-        </profile>
-    </profiles>
 </project>

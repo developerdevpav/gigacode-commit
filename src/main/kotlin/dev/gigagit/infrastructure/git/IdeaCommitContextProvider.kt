@@ -4,13 +4,12 @@ import com.intellij.openapi.application.readAction
 import com.intellij.openapi.diff.impl.patch.IdeaTextPatchBuilder
 import com.intellij.openapi.diff.impl.patch.UnifiedDiffWriter
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.vcs.ProjectLevelVcsManager
 import com.intellij.openapi.vcs.changes.Change
 import com.intellij.openapi.vcs.changes.ChangeListManager
 import com.intellij.openapi.vfs.LocalFileSystem
 import dev.gigagit.application.port.CommitContextProvider
 import dev.gigagit.domain.model.CommitContext
-import git4idea.repo.GitRepository
-import git4idea.repo.GitRepositoryManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -31,7 +30,11 @@ class IdeaCommitContextProvider : CommitContextProvider {
     ): CommitContext {
         require(maxDiffCharacters in 1_000..1_000_000) { "Размер diff должен быть от 1000 до 1000000 символов" }
         val basePath = requireNotNull(project.basePath) { "У проекта отсутствует базовый каталог" }
-        val repositories = GitRepositoryManager.getInstance(project).repositories
+        val repositoryRoots = readAction {
+            ProjectLevelVcsManager.getInstance(project).getAllVcsRoots()
+                .filter { it.vcs?.name.equals(GIT_VCS_NAME, ignoreCase = true) }
+                .map { Path.of(it.path.path) }
+        }
         val selectedChangePaths = selectedPaths(changes, emptyList())
         val selectedUnversionedFiles = readAction {
             val changeListManager = ChangeListManager.getInstance(project)
@@ -41,13 +44,15 @@ class IdeaCommitContextProvider : CommitContextProvider {
             }
         }
         val paths = selectedPaths(changes, selectedUnversionedFiles)
-        val selectedRepositories = repositories.filter { repository ->
-            paths.any { it.startsWith(repository.root.path.trimEnd('/') + "/") || it == repository.root.path }
-        }.ifEmpty { repositories.take(1) }
-        val primaryRepository = selectedRepositories.firstOrNull()
-        val repositoryRoot = primaryRepository?.root?.path ?: basePath
-        val branchLines = selectedRepositories.map { "${it.root.name}: ${branchName(it)}" }
-        val branch = if (selectedRepositories.size == 1) branchName(selectedRepositories.single()) else branchLines.joinToString(", ")
+        val selectedRoots = repositoryRoots.filter { root ->
+            paths.any { path -> Path.of(path).toAbsolutePath().normalize().startsWith(root.toAbsolutePath().normalize()) }
+        }.ifEmpty { repositoryRoots.take(1) }
+        val repositoryRoot = selectedRoots.firstOrNull()?.toString() ?: basePath
+        val branchesByRoot = withContext(Dispatchers.IO) {
+            selectedRoots.associateWith(::branchName)
+        }
+        val branchLines = branchesByRoot.map { (root, branchName) -> "${root.fileName}: $branchName" }
+        val branch = if (branchesByRoot.size == 1) branchesByRoot.values.single() else branchLines.joinToString(", ")
         val patch = createPatch(project, changes, Path.of(basePath))
         val unversioned = withContext(Dispatchers.IO) {
             unversionedSnapshot(changes, selectedUnversionedFiles, Path.of(repositoryRoot))
@@ -59,7 +64,8 @@ class IdeaCommitContextProvider : CommitContextProvider {
         return CommitContext(
             branch = branch,
             branches = branchLines.joinToString("\n"),
-            repository = selectedRepositories.joinToString(", ") { it.root.name }.ifBlank { Path.of(repositoryRoot).fileName.toString() },
+            repository = selectedRoots.joinToString(", ") { it.fileName.toString() }
+                .ifBlank { Path.of(repositoryRoot).fileName.toString() },
             repositoryRoot = repositoryRoot,
             files = paths.map { relativize(Path.of(repositoryRoot), Path.of(it)) }.distinct().sorted().joinToString("\n"),
             fileCount = paths.distinct().size,
@@ -99,8 +105,19 @@ class IdeaCommitContextProvider : CommitContextProvider {
             .joinToString("\n\n")
     }
 
-    private fun branchName(repository: GitRepository): String =
-        repository.currentBranchName ?: repository.currentRevision?.take(12).orEmpty().ifBlank { "DETACHED" }
+    private fun branchName(repositoryRoot: Path): String {
+        val symbolicName = git(repositoryRoot, "rev-parse", "--abbrev-ref", "HEAD")
+        if (symbolicName.isNotBlank() && symbolicName != "HEAD") return symbolicName
+        return git(repositoryRoot, "rev-parse", "--short=12", "HEAD").ifBlank { "DETACHED" }
+    }
+
+    private fun git(repositoryRoot: Path, vararg arguments: String): String = runCatching {
+        val process = ProcessBuilder(listOf("git", "-C", repositoryRoot.toString()) + arguments)
+            .redirectErrorStream(true)
+            .start()
+        val output = process.inputStream.bufferedReader(StandardCharsets.UTF_8).use { it.readText() }.trim()
+        if (process.waitFor() == 0) output else ""
+    }.getOrDefault("")
 
     private fun relativize(root: Path, value: Path): String = runCatching {
         root.toAbsolutePath().normalize().relativize(value.toAbsolutePath().normalize()).toString().replace('\\', '/')
@@ -108,5 +125,6 @@ class IdeaCommitContextProvider : CommitContextProvider {
 
     private companion object {
         const val MAX_UNVERSIONED_CHARACTERS = 8_000
+        const val GIT_VCS_NAME = "Git"
     }
 }

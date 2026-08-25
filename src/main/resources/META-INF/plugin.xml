@@ -27,7 +27,7 @@
         Плагин не выполняет commit автоматически и не передаёт в AI файлы, не выбранные пользователем.</p>
     ]]></description>
 
-    <idea-version since-build="261"/>
+    <idea-version since-build="253.31033.144"/>
 
     <depends>com.intellij.modules.platform</depends>
     <depends>com.intellij.modules.vcs</depends>

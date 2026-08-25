@@ -78,7 +78,7 @@ Tracked-файлы попадают в контекст только через 
 
 Для использования собранного плагина нужны:
 
-- IntelliJ IDEA 2026.1 или совместимая IDE на платформе build `261+`;
+- IntelliJ IDEA 2025.3.3 или совместимая IDE на платформе build `253.31033.144+`;
 - Git plugin, входящий в стандартную поставку IntelliJ IDEA;
 - установленный и авторизованный `codex` либо доступный во внутренней среде `gigacode`;
 - доступ к выбранному CLI из `PATH` или абсолютный путь к исполняемому файлу.
@@ -87,7 +87,7 @@ Tracked-файлы попадают в контекст только через 
 
 - JDK 21 или новее;
 - Maven 3.9 или новее;
-- установленная IntelliJ IDEA с Kotlin plugin.
+- доступ к Maven Central и официальным репозиториям IntelliJ Platform и IntelliJ Dependencies.
 
 ## Установка
 
@@ -321,14 +321,12 @@ src/
 
 ## Сборка и тестирование
 
-На macOS Maven автоматически использует `/Applications/IntelliJ IDEA.app/Contents`.
-
-Для другой установки задайте `INTELLIJ_HOME` — каталог, содержащий `lib/` и `plugins/`:
-
-```bash
-export INTELLIJ_HOME='/absolute/path/to/IntelliJ IDEA.app/Contents'
-mvn clean verify
-```
+Локально установленная IntelliJ IDEA для сборки не требуется. Maven получает IntelliJ Platform build
+`253.31033.145` из официального репозитория JetBrains, а Kotlin-компилятор — через `kotlin-maven-plugin`.
+Версия платформы зафиксирована свойством `intellij.platform.version` в `pom.xml`, поэтому локальная сборка
+и CI используют одинаковый SDK. Минимальная версия запуска отдельно зафиксирована в plugin descriptor как
+`253.31033.144`: Maven-артефакт с этим точным номером JetBrains не публикует, а официальный SDK для той же
+линейки IntelliJ IDEA 2025.3.3 имеет следующий patch build `253.31033.145`.
 
 Основные команды:
 
@@ -345,7 +343,9 @@ target/gigagit-plugin-<version>.jar
 target/gigagit-plugin-<version>.zip
 ```
 
-Maven проверяет наличие IntelliJ SDK, компилирует Kotlin встроенным в выбранную IDEA `kotlinc`, запускает JUnit 5 и упаковывает плагин. Проект намеренно использует Maven вместо стандартного IntelliJ Platform Gradle Plugin.
+Maven загружает модульные зависимости IntelliJ Platform, компилирует Kotlin через Maven plugin, запускает
+JUnit 5 и упаковывает плагин. Зависимости платформы имеют scope `provided`: они нужны для компиляции, но не
+копируются в ZIP, поскольку соответствующие классы предоставляет IDE во время работы плагина.
 
 Тестами покрыты:
 
