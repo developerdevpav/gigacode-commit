@@ -1,0 +1,56 @@
+<idea-plugin>
+    <id>dev.gigagit.idea</id>
+    <name>GigaCode Commit</name>
+    <version>0.3.0</version>
+    <vendor>Sorface</vendor>
+
+    <description><![CDATA[
+        <p><b>GigaCode Commit</b> формирует сообщения Git commit по изменениям, выбранным в панели Commit
+        JetBrains IDE. Для анализа используются локальные CLI-агенты GigaCode или Codex — API-ключи и
+        прямое подключение к внешнему AI-сервису плагину не требуются.</p>
+
+        <p><b>Возможности:</b></p>
+        <ul>
+            <li>вызов генерации иконкой с силуэтом гор из штатной панели Commit;</li>
+            <li>анализ только выбранных tracked- и unversioned-файлов;</li>
+            <li>независимые редактируемые профили GigaCode и Codex с явным списком аргументов CLI;</li>
+            <li>передача prompt через stdin, аргумент командной строки или временный файл;</li>
+            <li>настраиваемые prompt и шаблон итогового сообщения;</li>
+            <li>переменные ветки, заголовка, подробного описания и переносов строк;</li>
+            <li>русский или английский язык сообщения;</li>
+            <li>выбор формы заголовка и уровня подробности описания;</li>
+            <li>структурированный JSON-ответ с детерминированным формированием результата;</li>
+            <li>ограничение размера diff, таймаут и отмена фоновой генерации.</li>
+        </ul>
+
+        <p>Сформированный текст вставляется в поле Commit Message и остаётся доступным для редактирования.
+        Плагин не выполняет commit автоматически и не передаёт в AI файлы, не выбранные пользователем.</p>
+    ]]></description>
+
+    <idea-version since-build="261"/>
+
+    <depends>com.intellij.modules.platform</depends>
+    <depends>com.intellij.modules.vcs</depends>
+    <depends>Git4Idea</depends>
+
+    <resource-bundle>messages.GigaGitBundle</resource-bundle>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <applicationConfigurable
+                id="dev.gigagit.settings"
+                parentId="tools"
+                displayName="GigaCode Commit"
+                instance="dev.gigagit.ui.settings.GigaGitConfigurable"/>
+        <notificationGroup id="GigaCode Commit Notifications" displayType="BALLOON" isLogByDefault="true"/>
+    </extensions>
+
+    <actions>
+        <action id="GigaGit.GenerateCommitMessage"
+                class="dev.gigagit.ui.action.GenerateCommitMessageAction"
+                text="Сформировать сообщение commit через AI"
+                description="Сформировать сообщение commit по выбранным изменениям через локальный AI CLI"
+                icon="/icons/aiCommit.svg">
+            <add-to-group group-id="Vcs.MessageActionGroup" anchor="first"/>
+        </action>
+    </actions>
+</idea-plugin>
